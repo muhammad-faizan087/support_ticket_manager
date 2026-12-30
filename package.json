@@ -1,0 +1,24 @@
+{
+  "name": "ticket_manager_vanilla_js",
+  "version": "1.0.0",
+  "description": "A lightweight, single-page support ticket management application built with **Vanilla JavaScript**, **HTML5**, and **CSS3**. TicketDesk allows users to create, view, edit, delete, filter, sort, and track support tickets directly in the browser—with full client-side persistence via `localStorage` and zero external dependencies.",
+  "main": "script.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muhammad-faizan087/support_ticket_manager_vanilla_js.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/muhammad-faizan087/support_ticket_manager_vanilla_js/issues"
+  },
+  "homepage": "https://github.com/muhammad-faizan087/support_ticket_manager_vanilla_js#readme",
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
