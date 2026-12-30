@@ -1,9 +1,12 @@
 {
   "name": "ticket_manager_vanilla_js",
-  "version": "1.0.0",
-  "description": "A lightweight, single-page support ticket management application built with **Vanilla JavaScript**, **HTML5**, and **CSS3**. TicketDesk allows users to create, view, edit, delete, filter, sort, and track support tickets directly in the browser—with full client-side persistence via `localStorage` and zero external dependencies.",
-  "main": "script.js",
+  "version": "2.0.0",
+  "description": "Full-stack support ticket management system (TicketDesk) built with Node.js, Express 5, MongoDB/Mongoose, Passport.js Local Strategy sessions, Vanilla JavaScript, and Tailwind CSS.",
+  "main": "backend/server.js",
   "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "build:css": "tailwindcss -i ./frontend/src/input.css -o ./frontend/dist/output.css",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -20,5 +23,16 @@
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-mongo": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "mongoose": "^9.14.1",
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0"
   }
 }

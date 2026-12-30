@@ -1,26 +1,10 @@
-const STORAGE_KEY = "tickets";
+const TICKETS_API_BASE = "/api/tickets";
 
-const saveTickets = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
-  } catch (error) {
-    console.error("Failed to save tickets to localStorage:", error);
-  }
-};
-
-const loadTickets = () => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  } catch (error) {
-    console.error("Failed to load tickets from localStorage:", error);
-    return [];
-  }
-};
-
-let tickets = loadTickets();
+let tickets = [];
 let editingTicketId = null;
 let currentPriority = "All";
+let currentSort = null;
+let isSubmitting = false;
 
 const total_element = document.getElementById("total-count");
 const open_element = document.getElementById("open-count");
@@ -39,11 +23,73 @@ const cancel_edit_btn = document.querySelector("#cancel-edit-btn");
 const tickets_list = document.querySelector("#tickets-list-body");
 const tickets_heading = document.getElementById("tickets-list-heading");
 const filter_section = document.getElementById("filter-tickets");
+const sort_section = document.getElementById("sort-tickets");
+const feedback_el = document.getElementById("ticket-feedback");
 
 const resolveMinsInput = document.querySelector("#resolve-mins-input");
 const recentMinsInput = document.querySelector("#recent-mins-input");
 const timeEl = document.querySelector("#time-to-resolve");
 const recentTicketsEl = document.querySelector("#recent-tickets");
+
+let feedbackTimer = null;
+
+const showFeedback = (message, type = "error") => {
+  if (!feedback_el) {
+    if (type === "error") alert(message);
+    return;
+  }
+
+  feedback_el.textContent = message;
+  feedback_el.className = "mx-5 mt-3 rounded-lg px-3.5 py-2 text-sm border";
+
+  if (type === "success") {
+    feedback_el.classList.add(
+      "bg-emerald-50",
+      "border-emerald-200",
+      "text-emerald-700",
+    );
+  } else {
+    feedback_el.classList.add("bg-rose-50", "border-rose-200", "text-rose-700");
+  }
+
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(
+    () => {
+      feedback_el.classList.add("hidden");
+    },
+    type === "success" ? 3000 : 6000,
+  );
+};
+
+const ticketsApiRequest = async (endpoint = "", options = {}) => {
+  const response = await fetch(`${TICKETS_API_BASE}${endpoint}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
+
+  if (response.status === 401) {
+    window.location.replace("./login.html");
+    throw new Error("Session expired. Redirecting to login.");
+  }
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    const fieldMessage = data.errors ? Object.values(data.errors)[0] : "";
+    throw new Error(fieldMessage || data.message || "Request failed.");
+  }
+
+  return data;
+};
 
 const updateDashboardStats = () => {
   const total = tickets.length;
@@ -70,7 +116,7 @@ const updateTimeMetrics = () => {
   const cutoffTime = Date.now() - windowMins * 60 * 1000;
 
   const recentCount = tickets.filter((ticket) => {
-    const ticketTime = new Date(ticket.date).getTime();
+    const ticketTime = new Date(ticket.date || ticket.createdAt).getTime();
     return ticketTime >= cutoffTime;
   }).length;
 
@@ -87,6 +133,13 @@ const renderTickets = () => {
       ? tickets
       : tickets.filter((ticket) => ticket.priority === currentPriority);
 
+  if (tickets_heading) {
+    tickets_heading.textContent =
+      currentPriority === "All"
+        ? `All Tickets (${filteredTickets.length})`
+        : `${currentPriority} Priority Tickets (${filteredTickets.length})`;
+  }
+
   const priorityOrders = {
     Low: { Low: 1, Medium: 2, High: 3 },
     Medium: { Medium: 1, High: 2, Low: 3 },
@@ -101,6 +154,20 @@ const renderTickets = () => {
       )
     : filteredTickets;
 
+  if (displayTickets.length === 0) {
+    const emptyRow = document.createElement("tr");
+    const emptyCell = document.createElement("td");
+    emptyCell.colSpan = 8;
+    emptyCell.className = "px-4 py-10 text-center text-sm text-slate-500";
+    emptyCell.textContent =
+      tickets.length === 0
+        ? "No tickets yet. Create your first ticket using the form on the left."
+        : `No ${currentPriority.toLowerCase()} priority tickets found.`;
+    emptyRow.append(emptyCell);
+    tickets_list.append(emptyRow);
+    return;
+  }
+
   displayTickets.forEach((ticket) => {
     const row = document.createElement("tr");
     row.className = "hover:bg-slate-50 transition";
@@ -114,16 +181,21 @@ const renderTickets = () => {
     const date_el = document.createElement("td");
     const actions_el = document.createElement("td");
 
-    id_el.textContent = ticket.id;
+    const displayId = ticket.shortId || String(ticket.id).slice(-8);
+    id_el.textContent = displayId;
+    id_el.title = ticket.id;
+
     title_el.textContent = ticket.title;
     description_el.textContent = ticket.description;
-    category_el.textContent = ticket.category;
+    category_el.textContent = ticket.category.replaceAll("_", " ");
     priority_el.textContent = ticket.priority;
-    date_el.textContent = new Date(ticket.date).toLocaleDateString();
+    date_el.textContent = new Date(
+      ticket.date || ticket.createdAt,
+    ).toLocaleDateString();
 
     const status_select = document.createElement("select");
     status_select.className =
-      "px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
+      "px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60";
     ["Open", "In Progress", "Resolved"].forEach((status) => {
       const option = document.createElement("option");
       option.value = status;
@@ -133,24 +205,45 @@ const renderTickets = () => {
       }
       status_select.append(option);
     });
-    status_select.addEventListener("change", (event) => {
-      ticket.status = event.target.value;
-      saveTickets();
-      updateDashboardStats();
+
+    status_select.addEventListener("change", async (event) => {
+      const previousStatus = ticket.status;
+      const nextStatus = event.target.value;
+      status_select.disabled = true;
+
+      try {
+        const result = await ticketsApiRequest(`/${ticket.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: nextStatus }),
+        });
+
+        const index = tickets.findIndex((t) => t.id === ticket.id);
+        if (index !== -1) {
+          tickets[index] = result.ticket;
+        }
+        updateDashboardStats();
+      } catch (error) {
+        status_select.value = previousStatus;
+        showFeedback(error.message || "Failed to update ticket status.");
+      } finally {
+        status_select.disabled = false;
+      }
     });
     status_el.append(status_select);
 
     const edit_bt = document.createElement("button");
+    edit_bt.type = "button";
     edit_bt.textContent = "Edit";
     edit_bt.className =
       "px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-md transition cursor-pointer";
     edit_bt.addEventListener("click", () => startEditing(ticket.id));
 
     const dlt_bt = document.createElement("button");
+    dlt_bt.type = "button";
     dlt_bt.textContent = "Delete";
     dlt_bt.className =
-      "px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition cursor-pointer";
-    dlt_bt.addEventListener("click", () => deleteTicket(ticket.id));
+      "px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition cursor-pointer disabled:opacity-60";
+    dlt_bt.addEventListener("click", () => deleteTicket(ticket.id, dlt_bt));
 
     actions_el.append(edit_bt, " ", dlt_bt);
 
@@ -191,75 +284,101 @@ const startEditing = (ticketId) => {
   ticket_category.value = ticket.category;
   ticket_priority.value = ticket.priority;
 
+  const displayId = ticket.shortId || String(ticket.id).slice(-8);
   editingTicketId = ticket.id;
-  form_heading.textContent = `Edit Ticket (${ticket.id})`;
+  form_heading.textContent = `Edit Ticket (${displayId})`;
   submit_btn.textContent = "Save Changes";
   cancel_edit_btn.style.display = "inline-block";
   ticket_form.scrollIntoView({ behavior: "smooth" });
 };
 
-const deleteTicket = (ticketId) => {
+const deleteTicket = async (ticketId, buttonEl) => {
   const confirmed = confirm("Are you sure you want to delete this ticket?");
   if (!confirmed) return;
 
-  tickets = tickets.filter((ticket) => ticket.id !== ticketId);
-  saveTickets();
+  if (buttonEl) buttonEl.disabled = true;
 
-  if (editingTicketId === ticketId) {
-    resetFormState();
+  try {
+    await ticketsApiRequest(`/${ticketId}`, { method: "DELETE" });
+
+    tickets = tickets.filter((ticket) => ticket.id !== ticketId);
+
+    if (editingTicketId === ticketId) {
+      resetFormState();
+    }
+
+    renderTickets();
+    updateDashboardStats();
+  } catch (error) {
+    showFeedback(error.message || "Failed to delete ticket.");
+    if (buttonEl) buttonEl.disabled = false;
   }
+};
 
-  renderTickets();
-  updateDashboardStats();
-  updateTimeMetrics();
+const loadTicketsFromServer = async () => {
+  try {
+    const result = await ticketsApiRequest("", { method: "GET" });
+    tickets = Array.isArray(result.tickets) ? result.tickets : [];
+    renderTickets();
+    updateDashboardStats();
+    updateTimeMetrics();
+  } catch (error) {
+    showFeedback(error.message || "Failed to load tickets from the server.");
+  }
 };
 
 cancel_edit_btn.addEventListener("click", resetFormState);
 
-ticket_form.addEventListener("submit", (event) => {
+ticket_form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (isSubmitting) return;
 
   const title = ticket_title.value.trim();
   const description = ticket_description.value.trim();
   const category = ticket_category.value;
   const priority = ticket_priority.value;
 
-  if (
-    title === "" ||
-    description === "" ||
-    category === "" ||
-    priority === ""
-  ) {
-    alert("Please provide all fields data");
+  if (!title || !description || !category || !priority) {
+    alert("Please provide all fields data.");
     return;
   }
 
-  if (editingTicketId) {
-    const ticket = tickets.find((t) => t.id === editingTicketId);
-    if (ticket) {
-      ticket.title = title;
-      ticket.description = description;
-      ticket.category = category;
-      ticket.priority = priority;
-    }
-  } else {
-    const newTicket = {
-      id: crypto.randomUUID().slice(0, 8),
-      title,
-      description,
-      category,
-      priority,
-      status: "Open",
-      date: new Date().toISOString(),
-    };
-    tickets.push(newTicket);
-  }
+  const isEditing = Boolean(editingTicketId);
+  isSubmitting = true;
+  submit_btn.disabled = true;
+  submit_btn.textContent = isEditing ? "Saving..." : "Creating...";
 
-  saveTickets();
-  resetFormState();
-  renderTickets();
-  updateDashboardStats();
-  updateTimeMetrics();
+  try {
+    if (isEditing) {
+      const result = await ticketsApiRequest(`/${editingTicketId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title, description, category, priority }),
+      });
+
+      const index = tickets.findIndex((t) => t.id === editingTicketId);
+      if (index !== -1) {
+        tickets[index] = result.ticket;
+      }
+    } else {
+      const result = await ticketsApiRequest("", {
+        method: "POST",
+        body: JSON.stringify({ title, description, category, priority }),
+      });
+
+      tickets.unshift(result.ticket);
+    }
+
+    resetFormState();
+    renderTickets();
+    updateDashboardStats();
+    updateTimeMetrics();
+  } catch (error) {
+    showFeedback(error.message || "Failed to save ticket.");
+  } finally {
+    isSubmitting = false;
+    submit_btn.disabled = false;
+    submit_btn.textContent = editingTicketId ? "Save Changes" : "Create";
+  }
 });
 
 filter_section.addEventListener("click", (e) => {
@@ -278,18 +397,6 @@ filter_section.addEventListener("click", (e) => {
   renderTickets();
 });
 
-resolveMinsInput.addEventListener("input", updateTimeMetrics);
-recentMinsInput.addEventListener("input", updateTimeMetrics);
-
-document.addEventListener("DOMContentLoaded", () => {
-  renderTickets();
-  updateDashboardStats();
-  updateTimeMetrics();
-});
-
-let currentSort = null;
-const sort_section = document.getElementById("sort-tickets");
-
 sort_section.addEventListener("click", (e) => {
   if (e.target.id === "sort_low_bt") {
     currentSort = "Low";
@@ -303,3 +410,14 @@ sort_section.addEventListener("click", (e) => {
 
   renderTickets();
 });
+
+resolveMinsInput.addEventListener("input", updateTimeMetrics);
+recentMinsInput.addEventListener("input", updateTimeMetrics);
+
+if (window.ticketDeskUser) {
+  loadTicketsFromServer();
+} else {
+  window.addEventListener("ticketdesk:authenticated", loadTicketsFromServer, {
+    once: true,
+  });
+}
