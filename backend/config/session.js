@@ -22,11 +22,7 @@ const resolveSameSite = (isHttps) => {
     return configured;
   }
 
-  if (isHttps && (process.env.VERCEL === "1" || Boolean(process.env.CLIENT_ORIGIN))) {
-    return "none";
-  }
-
-  return "lax";
+  return isHttps ? "none" : "lax";
 };
 
 const getCookieOptions = () => {

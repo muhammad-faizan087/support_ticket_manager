@@ -22,14 +22,20 @@ const normalizeOrigin = (origin) => {
   return String(origin || "").trim().replace(/\/+$/, "");
 };
 
-const parseAllowedOrigins = () => {
-  if (!process.env.CLIENT_ORIGIN) {
-    return [];
-  }
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://ticketdesk-frontend-green.vercel.app",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+];
 
-  return process.env.CLIENT_ORIGIN.split(",")
+const parseAllowedOrigins = () => {
+  const envOrigins = [process.env.CLIENT_ORIGIN, process.env.CLIENT_URL]
+    .filter(Boolean)
+    .flatMap((value) => value.split(","))
     .map(normalizeOrigin)
     .filter(Boolean);
+
+  return [...DEFAULT_ALLOWED_ORIGINS, ...envOrigins];
 };
 
 const isLocalDevOrigin = (origin) => {
@@ -88,7 +94,9 @@ if (isHttpsDeployment) {
   app.set("trust proxy", 1);
 }
 
-app.use(cors(buildCorsOptions()));
+const corsOptions = buildCorsOptions();
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 app.use(express.json({ limit: "16kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 

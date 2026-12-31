@@ -1,5 +1,5 @@
 (() => {
-  const PRODUCTION_API_URL = "https://YOUR-BACKEND-PROJECT.vercel.app";
+  const PRODUCTION_API_URL = "https://ticketdesk-backend-dusky.vercel.app";
 
   const normalizeBaseUrl = (url) => {
     return String(url || "").trim().replace(/\/+$/, "");
