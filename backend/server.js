@@ -28,6 +28,13 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5500",
 ];
 
+const LOCAL_DEV_ORIGINS = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+];
+
 const parseAllowedOrigins = () => {
   const envOrigins = [process.env.CLIENT_ORIGIN, process.env.CLIENT_URL]
     .filter(Boolean)
@@ -35,7 +42,11 @@ const parseAllowedOrigins = () => {
     .map(normalizeOrigin)
     .filter(Boolean);
 
-  return [...DEFAULT_ALLOWED_ORIGINS, ...envOrigins];
+  return [
+    ...DEFAULT_ALLOWED_ORIGINS,
+    ...(!isHttpsDeployment ? LOCAL_DEV_ORIGINS : []),
+    ...envOrigins,
+  ];
 };
 
 const isLocalDevOrigin = (origin) => {
