@@ -198,7 +198,7 @@ const renderTickets = () => {
 
     const status_select = document.createElement("select");
     status_select.className =
-      "px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60";
+      "px-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 whitespace-nowrap";
     ["Open", "In Progress", "Resolved"].forEach((status) => {
       const option = document.createElement("option");
       option.value = status;
@@ -238,17 +238,20 @@ const renderTickets = () => {
     edit_bt.type = "button";
     edit_bt.textContent = "Edit";
     edit_bt.className =
-      "px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-md transition cursor-pointer";
+      "px-2.5 py-1 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-md transition cursor-pointer whitespace-nowrap shrink-0";
     edit_bt.addEventListener("click", () => startEditing(ticket.id));
 
     const dlt_bt = document.createElement("button");
     dlt_bt.type = "button";
     dlt_bt.textContent = "Delete";
     dlt_bt.className =
-      "px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition cursor-pointer disabled:opacity-60";
+      "px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0";
     dlt_bt.addEventListener("click", () => deleteTicket(ticket.id, dlt_bt));
 
-    actions_el.append(edit_bt, " ", dlt_bt);
+    const actions_wrap = document.createElement("div");
+    actions_wrap.className = "flex items-center gap-2 whitespace-nowrap";
+    actions_wrap.append(edit_bt, dlt_bt);
+    actions_el.append(actions_wrap);
 
     const cells = [
       id_el,
@@ -262,8 +265,22 @@ const renderTickets = () => {
     ];
 
     cells.forEach((cell) => {
-      cell.className = "px-2 py-3 align-top break-words text-slate-700";
+      cell.className = "px-3 py-3 align-top text-slate-700";
     });
+
+    id_el.classList.add("whitespace-nowrap");
+    title_el.classList.add("min-w-[140px]", "break-words");
+    description_el.classList.add(
+      "min-w-[220px]",
+      "max-w-[360px]",
+      "break-words",
+      "whitespace-normal",
+    );
+    category_el.classList.add("whitespace-nowrap");
+    priority_el.classList.add("whitespace-nowrap");
+    status_el.classList.add("whitespace-nowrap");
+    date_el.classList.add("whitespace-nowrap");
+    actions_el.classList.add("whitespace-nowrap");
 
     row.append(...cells);
     tickets_list.append(row);
