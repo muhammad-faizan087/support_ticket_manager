@@ -6,9 +6,24 @@ Every user gets their own account and private workspace of support tickets store
 
 ---
 
+## Screenshots
+
+### Dashboard
+
+![TicketDesk Dashboard](./screenshots/fs3.png)
+
+### Registration
+
+![TicketDesk Registration](./screenshots/fs1.png)
+
+### Login
+
+![TicketDesk Login](./screenshots/fs2.png)
+
 ## Features
 
 ### Authentication & Session Management
+
 - **User registration** with full name, email, password, and confirm-password validation on both the client and server.
 - **Duplicate email protection** enforced by both a pre-insert lookup and a unique MongoDB index (`409 Conflict`).
 - **Secure login** powered by **Passport.js Local Strategy** and **bcryptjs** (12 salt rounds).
@@ -20,6 +35,7 @@ Every user gets their own account and private workspace of support tickets store
 - **Zero `localStorage` usage** — neither authentication data nor tickets are stored in browser storage.
 
 ### Ticket Management
+
 - **Full CRUD backed by MongoDB** — create, view, edit, update status, and delete tickets persisted in the `tickets` collection.
 - **Strict per-user ownership** — every ticket is linked to its owner via `userId` (`ObjectId` reference to `User`). All queries are scoped strictly to the authenticated user's session ID.
 - **Inline status updates** (`Open`, `In Progress`, `Resolved`) directly inside the table with rollback if an API request fails.
@@ -31,6 +47,7 @@ Every user gets their own account and private workspace of support tickets store
 - **Inline feedback banners & empty states** with loading/disabled button states to prevent duplicate submissions.
 
 ### UI & Design
+
 - Built with **Tailwind CSS v4** compiled into `dist/output.css`.
 - Consistent visual identity across the dashboard (`index.html`), login page (`login.html`), and signup page (`signup.html`).
 - Fully responsive layout across desktop, laptop, tablet, and mobile screens.
@@ -39,15 +56,15 @@ Every user gets their own account and private workspace of support tickets store
 
 ## Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| **Runtime & Server** | Node.js, Express 5 |
-| **Database & ODM** | MongoDB (Atlas or local), Mongoose 9 |
-| **Authentication** | Passport.js, `passport-local`, `bcryptjs` |
-| **Sessions** | `express-session`, `connect-mongo` |
-| **Frontend** | HTML5, Vanilla JavaScript (ES6+), Fetch API |
-| **Styling** | Tailwind CSS v4 (`@tailwindcss/cli`) |
-| **Config** | `dotenv`, `cors` (optional cross-origin support) |
+| Layer                | Technology                                       |
+| -------------------- | ------------------------------------------------ |
+| **Runtime & Server** | Node.js, Express 5                               |
+| **Database & ODM**   | MongoDB (Atlas or local), Mongoose 9             |
+| **Authentication**   | Passport.js, `passport-local`, `bcryptjs`        |
+| **Sessions**         | `express-session`, `connect-mongo`               |
+| **Frontend**         | HTML5, Vanilla JavaScript (ES6+), Fetch API      |
+| **Styling**          | Tailwind CSS v4 (`@tailwindcss/cli`)             |
+| **Config**           | `dotenv`, `cors` (optional cross-origin support) |
 
 ---
 
@@ -139,34 +156,35 @@ I use three MongoDB collections:
 
 ### Health Check
 
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | Returns server uptime and live MongoDB connection status (`200` / `503`). |
+| Method | Endpoint      | Auth   | Description                                                               |
+| ------ | ------------- | ------ | ------------------------------------------------------------------------- |
+| `GET`  | `/api/health` | Public | Returns server uptime and live MongoDB connection status (`200` / `503`). |
 
 ### Authentication
 
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | Creates a new user account (`201` / `400` / `409`). |
-| `POST` | `/api/auth/login` | Public | Authenticates via Passport Local Strategy and starts a session (`200` / `400` / `401`). |
-| `GET` | `/api/auth/me` | Required | Returns the currently authenticated user (`200` / `401`). |
-| `POST` | `/api/auth/logout` | Public | Destroys the server-side session and clears the session cookie (`200`). |
+| Method | Endpoint             | Auth     | Description                                                                             |
+| ------ | -------------------- | -------- | --------------------------------------------------------------------------------------- |
+| `POST` | `/api/auth/register` | Public   | Creates a new user account (`201` / `400` / `409`).                                     |
+| `POST` | `/api/auth/login`    | Public   | Authenticates via Passport Local Strategy and starts a session (`200` / `400` / `401`). |
+| `GET`  | `/api/auth/me`       | Required | Returns the currently authenticated user (`200` / `401`).                               |
+| `POST` | `/api/auth/logout`   | Public   | Destroys the server-side session and clears the session cookie (`200`).                 |
 
 ### Tickets
 
 All ticket endpoints require a valid authenticated session (`401` if unauthenticated) and only operate on tickets owned by the logged-in user (`404` if missing or owned by someone else, `400` for invalid ObjectIds or validation errors).
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/tickets` | Lists all tickets for the logged-in user, newest first. Supports optional `?priority=Low\|Medium\|High`. |
-| `GET` | `/api/tickets/:id` | Returns a single ticket belonging to the logged-in user. |
-| `POST` | `/api/tickets` | Creates a new ticket owned by the logged-in user (status always starts as `"Open"`). |
-| `PATCH` | `/api/tickets/:id` | Updates one or more allowed fields (`title`, `description`, `category`, `priority`, `status`). |
-| `DELETE` | `/api/tickets/:id` | Permanently deletes a ticket belonging to the logged-in user. |
+| Method   | Endpoint           | Description                                                                                              |
+| -------- | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/tickets`     | Lists all tickets for the logged-in user, newest first. Supports optional `?priority=Low\|Medium\|High`. |
+| `GET`    | `/api/tickets/:id` | Returns a single ticket belonging to the logged-in user.                                                 |
+| `POST`   | `/api/tickets`     | Creates a new ticket owned by the logged-in user (status always starts as `"Open"`).                     |
+| `PATCH`  | `/api/tickets/:id` | Updates one or more allowed fields (`title`, `description`, `category`, `priority`, `status`).           |
+| `DELETE` | `/api/tickets/:id` | Permanently deletes a ticket belonging to the logged-in user.                                            |
 
 #### Example Payloads
 
 **Register** — `POST /api/auth/register`
+
 ```json
 {
   "name": "Muhammad Faizan",
@@ -177,6 +195,7 @@ All ticket endpoints require a valid authenticated session (`401` if unauthentic
 ```
 
 **Create Ticket** — `POST /api/tickets`
+
 ```json
 {
   "title": "Cannot reset account password",
@@ -187,6 +206,7 @@ All ticket endpoints require a valid authenticated session (`401` if unauthentic
 ```
 
 **Update Status** — `PATCH /api/tickets/<ticketId>`
+
 ```json
 {
   "status": "In Progress"
@@ -225,14 +245,14 @@ CLIENT_ORIGIN=http://localhost:5500
 COOKIE_SAME_SITE=
 ```
 
-| Variable | Where Needed | Purpose |
-| --- | --- | --- |
-| `NODE_ENV` | Backend (local & Vercel) | `development` locally, `production` on Vercel (controls error verbosity and HTTPS cookie flags). |
-| `PORT` | Backend (local only) | Port for local `npm start` (defaults to `3000`). Ignored by Vercel serverless runtime. |
-| `MONGODB_URI` | Backend (local & Vercel) | MongoDB Atlas or local MongoDB connection string (used by both Mongoose and `connect-mongo`). |
-| `SESSION_SECRET` | Backend (local & Vercel) | Strong random secret used to sign session cookies. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
-| `CLIENT_ORIGIN` | Backend (Vercel & cross-origin dev) | Comma-separated allowed frontend origins, e.g. `https://ticketdesk-frontend.vercel.app` (no trailing slash). Never use `*` with credentialed cookies. |
-| `COOKIE_SAME_SITE` | Backend (optional) | Optional override (`none`, `lax`, or `strict`). Automatically defaults to `none` on Vercel/HTTPS cross-origin deployments and `lax` on local HTTP. |
+| Variable           | Where Needed                        | Purpose                                                                                                                                               |
+| ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`         | Backend (local & Vercel)            | `development` locally, `production` on Vercel (controls error verbosity and HTTPS cookie flags).                                                      |
+| `PORT`             | Backend (local only)                | Port for local `npm start` (defaults to `3000`). Ignored by Vercel serverless runtime.                                                                |
+| `MONGODB_URI`      | Backend (local & Vercel)            | MongoDB Atlas or local MongoDB connection string (used by both Mongoose and `connect-mongo`).                                                         |
+| `SESSION_SECRET`   | Backend (local & Vercel)            | Strong random secret used to sign session cookies. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.          |
+| `CLIENT_ORIGIN`    | Backend (Vercel & cross-origin dev) | Comma-separated allowed frontend origins, e.g. `https://ticketdesk-frontend.vercel.app` (no trailing slash). Never use `*` with credentialed cookies. |
+| `COOKIE_SAME_SITE` | Backend (optional)                  | Optional override (`none`, `lax`, or `strict`). Automatically defaults to `none` on Vercel/HTTPS cross-origin deployments and `lax` on local HTTP.    |
 
 > **Note on frontend API URL:** Because the frontend is pure HTML/CSS/Vanilla JS with no bundler (no Vite/Next.js), browser scripts cannot read Vercel runtime environment variables directly. Instead, I centralized the backend URL in [`frontend/config.js`](frontend/config.js). Locally it automatically routes to `http://localhost:3000` (or same-origin relative paths when served by `npm start`).
 
@@ -246,18 +266,20 @@ I configured this repository so both the **frontend** and **backend** deploy as 
 - **Dashboard-managed settings:** Root Directory, Framework Preset, Build/Output overrides, and Environment Variables in each Vercel project.
 
 ### Step 1: Prepare MongoDB Atlas
+
 1. Create or open your MongoDB Atlas cluster and database user.
 2. Under **Network Access**, allow Vercel serverless egress (`0.0.0.0/0` is standard for Vercel dynamic IPs).
 3. Copy your connection string and include the database name (`/ticketdesk`), URL-encoding any special characters in the password.
 
 ### Step 2: Deploy the Backend Vercel Project
+
 1. In the Vercel dashboard, click **Add New → Project** and import this GitHub repository.
 2. Configure these settings:
    - **Root Directory:** `./` (repository root)
    - **Framework Preset:** `Other`
-   - **Build Command:** *(leave empty)*
-   - **Output Directory:** *(leave empty)*
-   - **Install Command:** *(default `npm install`)*
+   - **Build Command:** _(leave empty)_
+   - **Output Directory:** _(leave empty)_
+   - **Install Command:** _(default `npm install`)_
 3. Add **Environment Variables** in the Vercel dashboard (Production & Preview as needed):
    - `NODE_ENV` = `production`
    - `MONGODB_URI` = your MongoDB Atlas connection string
@@ -267,6 +289,7 @@ I configured this repository so both the **frontend** and **backend** deploy as 
 5. Verify the backend is alive by opening `https://<your-backend>.vercel.app/api/health` — you should see `"status": "ok"` and `"database": "connected"`.
 
 ### Step 3: Point the Frontend to the Backend URL
+
 1. Open `frontend/config.js` and replace:
    ```js
    const PRODUCTION_API_URL = "https://YOUR-BACKEND-PROJECT.vercel.app";
@@ -274,19 +297,21 @@ I configured this repository so both the **frontend** and **backend** deploy as 
    with your actual deployed backend URL (no trailing slash).
 2. Commit and push that change to GitHub.
 
-*(Optional: you can also run a one-time `window.__TICKETDESK_API_URL__` override if you ever need per-environment scripting.)*
+_(Optional: you can also run a one-time `window.__TICKETDESK_API_URL__` override if you ever need per-environment scripting.)_
 
 ### Step 4: Deploy the Frontend Vercel Project
+
 1. In the Vercel dashboard, click **Add New → Project** and import the **same** GitHub repository again.
 2. Configure these settings:
    - **Root Directory:** `frontend`
    - **Framework Preset:** `Other`
-   - **Build Command:** *(leave empty — `frontend/dist/output.css` is already compiled and committed)*
-   - **Output Directory:** *(leave empty / `.`)*
+   - **Build Command:** _(leave empty — `frontend/dist/output.css` is already compiled and committed)_
+   - **Output Directory:** _(leave empty / `.`)_
 3. No frontend secret environment variables are required. (Never put `MONGODB_URI` or `SESSION_SECRET` in the frontend project.)
 4. Deploy and copy your frontend URL (for example `https://ticketdesk-frontend.vercel.app`).
 
 ### Step 5: Configure CORS & Redeploy the Backend
+
 1. Go back to the **Backend** Vercel project → **Settings → Environment Variables**.
 2. Set `CLIENT_ORIGIN` to your exact frontend Vercel URL (no trailing slash), e.g.:
    ```text
@@ -299,6 +324,7 @@ I configured this repository so both the **frontend** and **backend** deploy as 
 3. **Redeploy** the backend project so the updated `CLIENT_ORIGIN` takes effect.
 
 ### Step 6: Verify the Live Deployment
+
 1. Open `https://<your-frontend>.vercel.app`. You should be redirected to `/login.html`.
 2. Open DevTools → **Network** and confirm requests go to `https://<your-backend>.vercel.app/api/...` with status `200`/`201`/`401` (no CORS errors).
 3. Click **Create an account**, register a user, and verify redirect to `login.html?registered=1`.
@@ -315,36 +341,46 @@ I configured this repository so both the **frontend** and **backend** deploy as 
 ## Getting Started Locally
 
 ### 1. Prerequisites
+
 - Node.js (v18+ recommended)
 - A **MongoDB Atlas** cluster (or a local MongoDB instance)
 
 ### 2. Install Dependencies
+
 ```bash
 npm install
 ```
 
 ### 3. Configure `.env`
+
 Create a `.env` file in the project root from `.env.example`:
+
 ```bash
 cp .env.example .env
 ```
+
 Then add your `MONGODB_URI` and a strong `SESSION_SECRET`.
 
 **If using MongoDB Atlas:**
+
 - Include the database name in the URI path (e.g., `/ticketdesk`).
 - URL-encode any special characters in your database user password.
 - Add your current IP address (or deploy host IP) under **Network Access** in Atlas.
 
 ### 4. Build Tailwind CSS
+
 ```bash
 npm run build:css
 ```
 
 ### 5. Run the Server
+
 ```bash
 npm start
 ```
+
 Or with automatic reload during development:
+
 ```bash
 npm run dev
 ```
@@ -355,10 +391,10 @@ Open **`http://localhost:3000`** in your browser. Unauthenticated requests autom
 
 ## Available Scripts
 
-| Command | Description |
-| --- | --- |
-| `npm start` | Starts the Express server and serves both the API and frontend. |
-| `npm run dev` | Starts the server with `node --watch` for automatic restarts on edits. |
+| Command             | Description                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `npm start`         | Starts the Express server and serves both the API and frontend.                            |
+| `npm run dev`       | Starts the server with `node --watch` for automatic restarts on edits.                     |
 | `npm run build:css` | Compiles `frontend/src/input.css` into `frontend/dist/output.css` via Tailwind CSS v4 CLI. |
 
 ---
