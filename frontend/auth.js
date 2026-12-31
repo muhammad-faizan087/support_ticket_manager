@@ -1,5 +1,8 @@
 (() => {
-  const API_BASE = "/api/auth";
+  const API_BASE_URL = (
+    window.TICKETDESK_CONFIG?.API_BASE_URL || ""
+  ).replace(/\/+$/, "");
+  const API_BASE = `${API_BASE_URL}/api/auth`;
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const MIN_PASSWORD_LENGTH = 8;
 

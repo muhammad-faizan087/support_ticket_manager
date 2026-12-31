@@ -57,36 +57,41 @@ I separated configuration, models, middleware, controllers, and routes so each p
 
 ```text
 Ticket_manager/
+├── api/
+│   └── index.js                # Vercel serverless entry point exporting the Express app
 ├── backend/
 │   ├── config/
-│   │   ├── db.js               # Mongoose connection & DB status helper
+│   │   ├── db.js               # Serverless-cached Mongoose connection & status helper
 │   │   ├── passport.js         # LocalStrategy + serialize/deserialize config
 │   │   └── session.js          # express-session + connect-mongo cookie config
 │   ├── controllers/
 │   │   ├── authController.js   # register, login, getMe, logout handlers
 │   │   ├── ticketController.js # CRUD handlers strictly scoped by req.user._id
-│   │   └── healthController.js # server & MongoDB health check
+│   │   └── healthController.js # server & MongoDB health check (cold-start safe)
 │   ├── middleware/
 │   │   └── auth.js             # isAuthenticated route guard (401 JSON)
 │   ├── models/
-│   │   ├── User.js             # users collection schema
+│   │   ├── User.js             # users collection schema (hot-reload/serverless safe)
 │   │   └── Ticket.js           # tickets collection schema (ref: User via userId)
 │   ├── routes/
 │   │   ├── authRoutes.js       # /api/auth/*
 │   │   ├── ticketRoutes.js     # /api/tickets/* (all protected)
 │   │   └── healthRoutes.js     # /api/health
-│   └── server.js               # Express entry point & allowlisted static serving
+│   └── server.js               # Express entry point, CORS, DB middleware & local static serving
 ├── frontend/
 │   ├── src/
 │   │   └── input.css           # Tailwind v4 source
 │   ├── dist/
 │   │   └── output.css          # Compiled Tailwind stylesheet
+│   ├── config.js               # Centralized browser API base URL configuration
 │   ├── index.html              # Protected TicketDesk dashboard
 │   ├── login.html              # Login page
 │   ├── signup.html             # Registration page
 │   ├── auth.js                 # Fetch API auth integration & dashboard guard
 │   ├── script.js               # Ticket CRUD, filter, sort, stats & metrics UI
-│   └── style.css               # Legacy stylesheet
+│   ├── style.css               # Legacy stylesheet
+│   └── vercel.json             # Static hosting config & security headers for frontend project
+├── vercel.json                 # Backend Vercel routing config (rewrites all paths to /api/index)
 ├── .env.example                # Environment variable template (no secrets)
 ├── .gitignore                  # Excludes .env, node_modules, logs
 ├── README.md
@@ -197,34 +202,113 @@ All ticket endpoints require a valid authenticated session (`401` if unauthentic
 - Server-side input validation with explicit `typeof` checks to guard against malformed payloads and operator injection.
 - Generic login failure message (`"Invalid email or password."`) to avoid user enumeration.
 - Session ID regeneration on login to prevent session fixation attacks.
-- HTTP-only cookies with `SameSite=Lax` (or `SameSite=None` when cross-origin in production) and `Secure` enabled automatically when `NODE_ENV=production`.
-- `trust proxy` enabled in production for reverse-proxy HTTPS deployments.
+- HTTP-only cookies with `SameSite=Lax` in local HTTP development, and `SameSite=None` + `Secure` automatically when deployed on HTTPS/Vercel cross-origin domains.
+- `trust proxy` and `session.proxy` enabled on production/Vercel deployments for HTTPS proxy cookie handling.
+- Strict credentialed CORS configured via `CLIENT_ORIGIN` (comma-separated, trailing slashes normalized, wildcard `*` ignored in production/Vercel).
 - `X-Powered-By` disabled and JSON request body size limited to `16kb`.
-- Strict static file allowlist in `backend/server.js` — backend source files, `package.json`, and `.env` are never served publicly.
+- Strict static file allowlist in `backend/server.js` for local dev — backend source files, `package.json`, and `.env` are never served publicly.
 - DOM rendering uses `textContent` instead of `innerHTML` for user-supplied ticket content to prevent XSS.
-- All secrets and database credentials live in `.env` (gitignored), with only placeholders in `.env.example`.
+- All secrets and database credentials live in `.env` (gitignored) or Vercel Environment Variables, with only placeholders in `.env.example`.
 
 ---
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` and fill in your values:
+Copy `.env.example` to `.env` for local development:
 
 ```env
 NODE_ENV=development
 PORT=3000
 MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/ticketdesk?retryWrites=true&w=majority
 SESSION_SECRET=replace_with_a_strong_random_secret
-CLIENT_ORIGIN=
+CLIENT_ORIGIN=http://localhost:5500
+COOKIE_SAME_SITE=
 ```
 
-| Variable | Purpose |
-| --- | --- |
-| `NODE_ENV` | `development` or `production` (controls `cookie.secure`, `trust proxy`, and error verbosity). |
-| `PORT` | Port the Express server listens on (defaults to `3000`). |
-| `MONGODB_URI` | MongoDB Atlas or local MongoDB connection string (used by both Mongoose and `connect-mongo`). |
-| `SESSION_SECRET` | Strong secret used to sign session cookies. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
-| `CLIENT_ORIGIN` | Optional comma-separated list of allowed origins if serving the frontend separately from Express. Leave blank for same-origin mode. |
+| Variable | Where Needed | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | Backend (local & Vercel) | `development` locally, `production` on Vercel (controls error verbosity and HTTPS cookie flags). |
+| `PORT` | Backend (local only) | Port for local `npm start` (defaults to `3000`). Ignored by Vercel serverless runtime. |
+| `MONGODB_URI` | Backend (local & Vercel) | MongoDB Atlas or local MongoDB connection string (used by both Mongoose and `connect-mongo`). |
+| `SESSION_SECRET` | Backend (local & Vercel) | Strong random secret used to sign session cookies. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. |
+| `CLIENT_ORIGIN` | Backend (Vercel & cross-origin dev) | Comma-separated allowed frontend origins, e.g. `https://ticketdesk-frontend.vercel.app` (no trailing slash). Never use `*` with credentialed cookies. |
+| `COOKIE_SAME_SITE` | Backend (optional) | Optional override (`none`, `lax`, or `strict`). Automatically defaults to `none` on Vercel/HTTPS cross-origin deployments and `lax` on local HTTP. |
+
+> **Note on frontend API URL:** Because the frontend is pure HTML/CSS/Vanilla JS with no bundler (no Vite/Next.js), browser scripts cannot read Vercel runtime environment variables directly. Instead, I centralized the backend URL in [`frontend/config.js`](frontend/config.js). Locally it automatically routes to `http://localhost:3000` (or same-origin relative paths when served by `npm start`).
+
+---
+
+## Deploying to Vercel (Two Separate Projects, One Repository)
+
+I configured this repository so both the **frontend** and **backend** deploy as separate Vercel projects connected to the **same GitHub repository** — no repo splitting required.
+
+- **Repository-managed config:** `vercel.json`, `api/index.js`, `frontend/vercel.json`, `frontend/config.js`, serverless DB caching, CORS, and cross-origin cookie settings.
+- **Dashboard-managed settings:** Root Directory, Framework Preset, Build/Output overrides, and Environment Variables in each Vercel project.
+
+### Step 1: Prepare MongoDB Atlas
+1. Create or open your MongoDB Atlas cluster and database user.
+2. Under **Network Access**, allow Vercel serverless egress (`0.0.0.0/0` is standard for Vercel dynamic IPs).
+3. Copy your connection string and include the database name (`/ticketdesk`), URL-encoding any special characters in the password.
+
+### Step 2: Deploy the Backend Vercel Project
+1. In the Vercel dashboard, click **Add New → Project** and import this GitHub repository.
+2. Configure these settings:
+   - **Root Directory:** `./` (repository root)
+   - **Framework Preset:** `Other`
+   - **Build Command:** *(leave empty)*
+   - **Output Directory:** *(leave empty)*
+   - **Install Command:** *(default `npm install`)*
+3. Add **Environment Variables** in the Vercel dashboard (Production & Preview as needed):
+   - `NODE_ENV` = `production`
+   - `MONGODB_URI` = your MongoDB Atlas connection string
+   - `SESSION_SECRET` = a strong random secret (64+ hex chars)
+   - `CLIENT_ORIGIN` = temporary placeholder for now; you will update this with your frontend Vercel URL in Step 4
+4. Deploy. Once complete, copy your backend URL (for example `https://ticketdesk-backend.vercel.app`).
+5. Verify the backend is alive by opening `https://<your-backend>.vercel.app/api/health` — you should see `"status": "ok"` and `"database": "connected"`.
+
+### Step 3: Point the Frontend to the Backend URL
+1. Open `frontend/config.js` and replace:
+   ```js
+   const PRODUCTION_API_URL = "https://YOUR-BACKEND-PROJECT.vercel.app";
+   ```
+   with your actual deployed backend URL (no trailing slash).
+2. Commit and push that change to GitHub.
+
+*(Optional: you can also run a one-time `window.__TICKETDESK_API_URL__` override if you ever need per-environment scripting.)*
+
+### Step 4: Deploy the Frontend Vercel Project
+1. In the Vercel dashboard, click **Add New → Project** and import the **same** GitHub repository again.
+2. Configure these settings:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Other`
+   - **Build Command:** *(leave empty — `frontend/dist/output.css` is already compiled and committed)*
+   - **Output Directory:** *(leave empty / `.`)*
+3. No frontend secret environment variables are required. (Never put `MONGODB_URI` or `SESSION_SECRET` in the frontend project.)
+4. Deploy and copy your frontend URL (for example `https://ticketdesk-frontend.vercel.app`).
+
+### Step 5: Configure CORS & Redeploy the Backend
+1. Go back to the **Backend** Vercel project → **Settings → Environment Variables**.
+2. Set `CLIENT_ORIGIN` to your exact frontend Vercel URL (no trailing slash), e.g.:
+   ```text
+   https://ticketdesk-frontend.vercel.app
+   ```
+   To allow multiple origins (for example, a preview URL alongside production), separate them with commas:
+   ```text
+   https://ticketdesk-frontend.vercel.app,https://ticketdesk-frontend-git-dev.vercel.app
+   ```
+3. **Redeploy** the backend project so the updated `CLIENT_ORIGIN` takes effect.
+
+### Step 6: Verify the Live Deployment
+1. Open `https://<your-frontend>.vercel.app`. You should be redirected to `/login.html`.
+2. Open DevTools → **Network** and confirm requests go to `https://<your-backend>.vercel.app/api/...` with status `200`/`201`/`401` (no CORS errors).
+3. Click **Create an account**, register a user, and verify redirect to `login.html?registered=1`.
+4. Sign in and verify the `ticketdesk.sid` cookie is set with `HttpOnly`, `Secure`, and `SameSite=None`.
+5. Refresh the dashboard — confirm you stay logged in (session persists across serverless invocations via MongoDB).
+6. Create, edit, change status, filter, sort, and delete tickets; refresh again to confirm MongoDB persistence.
+7. Log out, verify redirect to `login.html`, and confirm refreshing `/` redirects back to `login.html`.
+8. Optionally register a second user to confirm strict per-user ticket isolation.
+
+> **Important browser note:** Modern browsers (especially Safari with strict cross-site tracking prevention or Chrome Incognito with third-party cookies blocked) may restrict cookies across different `.vercel.app` origins (`frontend.vercel.app` → `backend.vercel.app`). If you want first-party cookie behavior for all browsers later, attach custom subdomains under the same apex domain (e.g., `app.yourdomain.com` and `api.yourdomain.com`).
 
 ---
 

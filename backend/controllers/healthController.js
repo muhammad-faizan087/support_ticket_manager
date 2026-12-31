@@ -1,6 +1,12 @@
-const { getDBStatus } = require("../config/db");
+const { connectDB, getDBStatus } = require("../config/db");
 
-const getHealth = (req, res) => {
+const getHealth = async (req, res) => {
+  try {
+    await connectDB();
+  } catch (error) {
+    console.error("Health check database error:", error.message);
+  }
+
   const dbStatus = getDBStatus();
   const isHealthy = dbStatus === "connected";
 

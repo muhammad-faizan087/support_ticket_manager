@@ -1,4 +1,7 @@
-const TICKETS_API_BASE = "/api/tickets";
+const TICKETS_API_BASE_URL = (
+  window.TICKETDESK_CONFIG?.API_BASE_URL || ""
+).replace(/\/+$/, "");
+const TICKETS_API_BASE = `${TICKETS_API_BASE_URL}/api/tickets`;
 
 let tickets = [];
 let editingTicketId = null;

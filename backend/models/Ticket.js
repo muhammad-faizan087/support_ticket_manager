@@ -84,7 +84,7 @@ ticketSchema.methods.toSafeObject = function () {
 };
 
 module.exports = {
-  Ticket: mongoose.model("Ticket", ticketSchema),
+  Ticket: mongoose.models.Ticket || mongoose.model("Ticket", ticketSchema),
   ALLOWED_CATEGORIES,
   ALLOWED_PRIORITIES,
   ALLOWED_STATUSES,

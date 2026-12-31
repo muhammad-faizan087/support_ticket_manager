@@ -1,5 +1,26 @@
 const mongoose = require("mongoose");
 
+const globalCache =
+  global.__ticketdeskMongoose ||
+  (global.__ticketdeskMongoose = { conn: null, promise: null, listenersBound: false });
+
+const bindConnectionListeners = () => {
+  if (globalCache.listenersBound) {
+    return;
+  }
+
+  mongoose.connection.on("disconnected", () => {
+    globalCache.conn = null;
+  });
+
+  mongoose.connection.on("error", () => {
+    globalCache.conn = null;
+    globalCache.promise = null;
+  });
+
+  globalCache.listenersBound = true;
+};
+
 const connectDB = async () => {
   const mongoUri = process.env.MONGODB_URI;
 
@@ -7,14 +28,45 @@ const connectDB = async () => {
     throw new Error("MONGODB_URI is not defined in environment variables.");
   }
 
+  if (globalCache.conn && mongoose.connection.readyState === 1) {
+    return globalCache.conn;
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    globalCache.conn = mongoose;
+    return mongoose;
+  }
+
+  bindConnectionListeners();
   mongoose.set("strictQuery", true);
 
-  const conn = await mongoose.connect(mongoUri, {
-    serverSelectionTimeoutMS: 5000,
-  });
+  if (!globalCache.promise) {
+    globalCache.promise = mongoose
+      .connect(mongoUri, {
+        serverSelectionTimeoutMS: 5000,
+        maxPoolSize: 5,
+      })
+      .then((mongooseInstance) => {
+        console.log(
+          `MongoDB connected: ${mongooseInstance.connection.host}/${mongooseInstance.connection.name}`,
+        );
+        return mongooseInstance;
+      })
+      .catch((error) => {
+        globalCache.promise = null;
+        globalCache.conn = null;
+        throw error;
+      });
+  }
 
-  console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
-  return conn;
+  try {
+    globalCache.conn = await globalCache.promise;
+    return globalCache.conn;
+  } catch (error) {
+    globalCache.promise = null;
+    globalCache.conn = null;
+    throw error;
+  }
 };
 
 const getDBStatus = () => {
